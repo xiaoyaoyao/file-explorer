@@ -9,21 +9,18 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src')
     }
   },
+  root: process.cwd(),
+  base: '/',
   server: {
     port: 5173,
-    host: '0.0.0.0',
-    open: true,
-    cors: {
-      origin: '*',
-      credentials: true
-    },
-    hmr: {
-      host: 'localhost',
-      port: 5173
+    host: true,
+    open: false,
+    middlewareMode: false,
+    cors: true,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, PATCH, OPTIONS',
+      'Access-Control-Allow-Headers': 'X-Requested-With, content-type, Authorization'
     }
-  },
-  preview: {
-    port: 4173,
-    host: '0.0.0.0'
   }
 })

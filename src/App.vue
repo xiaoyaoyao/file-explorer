@@ -1,7 +1,7 @@
 <template>
   <div id="app" class="app-container">
     <header class="app-header">
-      <h1>File Explorer - Vue 3</h1>
+      <h1>📁 File Explorer - Vue 3</h1>
       <p>A universal file explorer component with permissions system</p>
     </header>
     <main class="app-main">
@@ -29,29 +29,32 @@ const fileService = new MockFileService()
   display: flex;
   flex-direction: column;
   background: #f5f5f5;
+  overflow: hidden;
 }
 
 .app-header {
-  background: #fff;
-  padding: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 20px 30px;
   border-bottom: 1px solid #eee;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color: white;
 }
 
 .app-header h1 {
   margin: 0 0 8px 0;
-  font-size: 24px;
-  color: #333;
+  font-size: 28px;
+  font-weight: 600;
 }
 
 .app-header p {
   margin: 0;
   font-size: 14px;
-  color: #999;
+  opacity: 0.9;
 }
 
 .app-main {
   flex: 1;
   overflow: hidden;
+  background: white;
 }
 </style>
