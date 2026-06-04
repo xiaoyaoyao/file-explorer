@@ -11,6 +11,19 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    open: true
+    host: '0.0.0.0',
+    open: true,
+    cors: {
+      origin: '*',
+      credentials: true
+    },
+    hmr: {
+      host: 'localhost',
+      port: 5173
+    }
+  },
+  preview: {
+    port: 4173,
+    host: '0.0.0.0'
   }
 })

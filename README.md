@@ -53,10 +53,18 @@ npm install
 npm run dev
 ```
 
+访问 `http://localhost:5173`
+
 ### 生产构建
 
 ```bash
 npm run build
+```
+
+### 预览构建结果
+
+```bash
+npm run preview
 ```
 
 ## 使用方式
@@ -131,7 +139,7 @@ interface IFileService {
   // 获取用户权限
   getUserPermissions(userId: string): Promise<PermissionInfo>;
   
-  // 获取特定目录权限
+  // 获取特定目录的权限
   getDirectoryPermissions(directoryId: string, userId: string): Promise<Permission[]>;
 }
 ```
