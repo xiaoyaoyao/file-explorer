@@ -1,142 +1,151 @@
 <template>
   <div class="file-explorer">
-    <!-- 工具栏 -->
-    <div class="toolbar">
-      <button
-        v-if="canCreate()"
-        @click="showCreateDialog = true"
-        class="btn btn-primary"
-      >
-        + 新建
-      </button>
-      <input
-        v-model="searchQuery"
-        type="text"
-        placeholder="搜索文件..."
-        class="search-input"
+    <!-- 加载状态 -->
+    <div v-if="isLoading" class="loading-state">
+      <div class="spinner"></div>
+      <p>加载中...</p>
+    </div>
+
+    <!-- 主内容 -->
+    <template v-else>
+      <!-- 工具栏 -->
+      <div class="toolbar">
+        <button
+          v-if="canCreate()"
+          @click="showCreateDialog = true"
+          class="btn btn-primary"
+        >
+          + 新建
+        </button>
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="搜索文件..."
+          class="search-input"
+        />
+      </div>
+
+      <!-- 面包屑导航 -->
+      <div class="breadcrumb">
+        <span
+          @click="navigateTo(null)"
+          class="breadcrumb-item cursor-pointer"
+        >
+          根目录
+        </span>
+        <span v-for="(item, index) in breadcrumbs" :key="item.id" class="breadcrumb-item">
+          <span>/</span>
+          <span @click="navigateTo(item.id)" class="cursor-pointer">
+            {{ item.name }}
+          </span>
+        </span>
+      </div>
+
+      <!-- 文件列表 -->
+      <div class="file-list">
+        <div v-if="filteredFiles.length === 0" class="empty-state">
+          暂无文件
+        </div>
+        <div
+          v-for="file in filteredFiles"
+          :key="file.id"
+          class="file-item"
+          @click="selectFile(file)"
+          :class="{ selected: selectedFile?.id === file.id }"
+        >
+          <!-- 文件图标 -->
+          <span class="file-icon">
+            {{ file.type === 'directory' ? '📁' : '📄' }}
+          </span>
+
+          <!-- 文件名 -->
+          <span class="file-name" @dblclick.stop="editFile(file)">
+            {{ file.name }}
+          </span>
+
+          <!-- 操作按钮 -->
+          <div class="file-actions">
+            <button
+              v-if="file.type === 'directory' && canView()"
+              @click.stop="openDirectory(file)"
+              class="btn-icon"
+              title="打开"
+            >
+              🔓
+            </button>
+            <button
+              v-if="canRename(file.parentId)"
+              @click.stop="editFile(file)"
+              class="btn-icon"
+              title="重命名"
+            >
+              ✏️
+            </button>
+            <button
+              v-if="canDelete(file.parentId)"
+              @click.stop="confirmDelete(file)"
+              class="btn-icon btn-danger"
+              title="删除"
+            >
+              🗑️
+            </button>
+          </div>
+
+          <!-- 文件信息 -->
+          <div class="file-info">
+            <span v-if="file.size" class="info-item">
+              {{ formatFileSize(file.size) }}
+            </span>
+            <span class="info-item">
+              {{ formatDate(file.updatedAt) }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 文件详情面板 -->
+      <div v-if="selectedFile" class="details-panel">
+        <h3>文件详情</h3>
+        <dl>
+          <dt>名称：</dt>
+          <dd>{{ selectedFile.name }}</dd>
+          <dt>类型：</dt>
+          <dd>{{ selectedFile.type === 'directory' ? '目录' : '文件' }}</dd>
+          <dt>大小：</dt>
+          <dd>{{ selectedFile.size ? formatFileSize(selectedFile.size) : '-' }}</dd>
+          <dt>创建时间：</dt>
+          <dd>{{ formatDate(selectedFile.createdAt) }}</dd>
+          <dt>修改时间：</dt>
+          <dd>{{ formatDate(selectedFile.updatedAt) }}</dd>
+        </dl>
+      </div>
+
+      <!-- 新建对话框 -->
+      <CreateDialog
+        v-if="showCreateDialog"
+        :current-directory-id="currentDirectoryId"
+        @create="handleCreate"
+        @close="showCreateDialog = false"
+        :file-service="fileService"
       />
-    </div>
 
-    <!-- 面包屑导航 -->
-    <div class="breadcrumb">
-      <span
-        @click="navigateTo(null)"
-        class="breadcrumb-item cursor-pointer"
-      >
-        根目录
-      </span>
-      <span v-for="(item, index) in breadcrumbs" :key="item.id" class="breadcrumb-item">
-        <span>/</span>
-        <span @click="navigateTo(item.id)" class="cursor-pointer">
-          {{ item.name }}
-        </span>
-      </span>
-    </div>
+      <!-- 编辑对话框 -->
+      <RenameDialog
+        v-if="editingFile"
+        :file="editingFile"
+        @rename="handleRename"
+        @close="editingFile = null"
+        :file-service="fileService"
+      />
 
-    <!-- 文件列表 -->
-    <div class="file-list">
-      <div v-if="filteredFiles.length === 0" class="empty-state">
-        暂无文件
-      </div>
-      <div
-        v-for="file in filteredFiles"
-        :key="file.id"
-        class="file-item"
-        @click="selectFile(file)"
-        :class="{ selected: selectedFile?.id === file.id }"
-      >
-        <!-- 文件图标 -->
-        <span class="file-icon">
-          {{ file.type === 'directory' ? '📁' : '📄' }}
-        </span>
-
-        <!-- 文件名 -->
-        <span class="file-name" @dblclick.stop="editFile(file)">
-          {{ file.name }}
-        </span>
-
-        <!-- 操作按钮 -->
-        <div class="file-actions">
-          <button
-            v-if="file.type === 'directory' && canView()"
-            @click.stop="openDirectory(file)"
-            class="btn-icon"
-            title="打开"
-          >
-            🔓
-          </button>
-          <button
-            v-if="canRename(file.parentId)"
-            @click.stop="editFile(file)"
-            class="btn-icon"
-            title="重命名"
-          >
-            ✏️
-          </button>
-          <button
-            v-if="canDelete(file.parentId)"
-            @click.stop="confirmDelete(file)"
-            class="btn-icon btn-danger"
-            title="删除"
-          >
-            🗑️
-          </button>
-        </div>
-
-        <!-- 文件信息 -->
-        <div class="file-info">
-          <span v-if="file.size" class="info-item">
-            {{ formatFileSize(file.size) }}
-          </span>
-          <span class="info-item">
-            {{ formatDate(file.updatedAt) }}
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 文件详情面板 -->
-    <div v-if="selectedFile" class="details-panel">
-      <h3>文件详情</h3>
-      <dl>
-        <dt>名称：</dt>
-        <dd>{{ selectedFile.name }}</dd>
-        <dt>类型：</dt>
-        <dd>{{ selectedFile.type === 'directory' ? '目录' : '文件' }}</dd>
-        <dt>大小：</dt>
-        <dd>{{ selectedFile.size ? formatFileSize(selectedFile.size) : '-' }}</dd>
-        <dt>创建时间：</dt>
-        <dd>{{ formatDate(selectedFile.createdAt) }}</dd>
-        <dt>修改时间：</dt>
-        <dd>{{ formatDate(selectedFile.updatedAt) }}</dd>
-      </dl>
-    </div>
-
-    <!-- 新建对话框 -->
-    <CreateDialog
-      v-if="showCreateDialog"
-      :current-directory-id="currentDirectoryId"
-      @create="handleCreate"
-      @close="showCreateDialog = false"
-      :file-service="fileService"
-    />
-
-    <!-- 编辑对话框 -->
-    <RenameDialog
-      v-if="editingFile"
-      :file="editingFile"
-      @rename="handleRename"
-      @close="editingFile = null"
-      :file-service="fileService"
-    />
-
-    <!-- 删除确认对话框 -->
-    <DeleteConfirmDialog
-      v-if="deleteTarget"
-      :file="deleteTarget"
-      @confirm="handleDelete"
-      @close="deleteTarget = null"
-    />
+      <!-- 删除确认对话框 -->
+      <DeleteConfirmDialog
+        v-if="deleteTarget"
+        :file="deleteTarget"
+        @confirm="handleDelete"
+        @close="deleteTarget = null"
+      />
+    </template>
   </div>
 </template>
 
@@ -160,6 +169,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 // 状态
+const isLoading = ref(true)
 const fileList = ref<FileItem[]>([])
 const currentDirectoryId = ref<string | null>(props.initialDirectoryId || null)
 const selectedFile = ref<FileItem | null>(null)
@@ -169,7 +179,7 @@ const showCreateDialog = ref(false)
 const searchQuery = ref('')
 const breadcrumbs = ref<FileItem[]>([])
 
-let permissionManager: PermissionManager
+let permissionManager: PermissionManager | null = null
 
 // 计算属性
 const filteredFiles = computed(() => {
@@ -183,14 +193,29 @@ const filteredFiles = computed(() => {
 
 // 初始化
 onMounted(async () => {
-  await initializePermissions()
-  await loadFileList()
+  try {
+    await initializePermissions()
+    await loadFileList()
+  } catch (error) {
+    console.error('Failed to initialize:', error)
+  } finally {
+    isLoading.value = false
+  }
 })
 
 // 初始化权限
 async function initializePermissions() {
-  const permissions = await props.fileService.getUserPermissions(props.userId)
-  permissionManager = new PermissionManager(permissions)
+  try {
+    const permissions = await props.fileService.getUserPermissions(props.userId)
+    permissionManager = new PermissionManager(permissions)
+  } catch (error) {
+    console.error('Failed to load permissions:', error)
+    // 创建默认权限
+    permissionManager = new PermissionManager({
+      userId: props.userId,
+      permissions: [Permission.VIEW],
+    })
+  }
 }
 
 // 加载文件列表
@@ -211,18 +236,25 @@ async function updateBreadcrumbs() {
   let parentId = currentDirectoryId.value
 
   while (parentId) {
-    const file = await props.fileService.getFileDetail(parentId)
-    breadcrumbs.value.unshift(file)
-    parentId = file.parentId || null
+    try {
+      const file = await props.fileService.getFileDetail(parentId)
+      breadcrumbs.value.unshift(file)
+      parentId = file.parentId || null
+    } catch (error) {
+      console.error('Failed to load breadcrumb:', error)
+      break
+    }
   }
 }
 
 // 权限检查方法
 function canView(): boolean {
+  if (!permissionManager) return false
   return permissionManager.hasPermission(Permission.VIEW)
 }
 
 function canCreate(): boolean {
+  if (!permissionManager) return false
   return permissionManager.canPerformAction(
     Permission.CREATE,
     currentDirectoryId.value || undefined
@@ -230,10 +262,12 @@ function canCreate(): boolean {
 }
 
 function canDelete(directoryId?: string): boolean {
+  if (!permissionManager) return false
   return permissionManager.canPerformAction(Permission.DELETE, directoryId)
 }
 
 function canRename(directoryId?: string): boolean {
+  if (!permissionManager) return false
   return permissionManager.canPerformAction(Permission.RENAME, directoryId)
 }
 
@@ -324,6 +358,37 @@ function formatDate(date: string): string {
   padding: 20px;
   height: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  position: relative;
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.spinner {
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid #667eea;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.loading-state p {
+  margin-top: 15px;
+  color: #666;
+  font-size: 14px;
 }
 
 .toolbar {
@@ -339,15 +404,17 @@ function formatDate(date: string): string {
   border-radius: 4px;
   cursor: pointer;
   font-size: 14px;
+  transition: all 0.2s;
 }
 
 .btn-primary {
-  background-color: #007bff;
+  background-color: #667eea;
   color: white;
 }
 
 .btn-primary:hover {
-  background-color: #0056b3;
+  background-color: #5568d3;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4);
 }
 
 .search-input {
@@ -356,6 +423,13 @@ function formatDate(date: string): string {
   border: 1px solid #ddd;
   border-radius: 4px;
   font-size: 14px;
+  transition: all 0.2s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
 .breadcrumb {
@@ -363,6 +437,7 @@ function formatDate(date: string): string {
   padding: 10px 0;
   font-size: 14px;
   color: #666;
+  overflow-x: auto;
 }
 
 .breadcrumb-item {
@@ -371,11 +446,13 @@ function formatDate(date: string): string {
 
 .cursor-pointer {
   cursor: pointer;
-  color: #007bff;
+  color: #667eea;
+  transition: all 0.2s;
 }
 
 .cursor-pointer:hover {
   text-decoration: underline;
+  color: #5568d3;
 }
 
 .file-list {
@@ -383,6 +460,24 @@ function formatDate(date: string): string {
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
+  padding-right: 10px;
+}
+
+.file-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.file-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.file-list::-webkit-scrollbar-thumb {
+  background: #ddd;
+  border-radius: 3px;
+}
+
+.file-list::-webkit-scrollbar-thumb:hover {
+  background: #bbb;
 }
 
 .file-item {
@@ -401,11 +496,13 @@ function formatDate(date: string): string {
 .file-item:hover {
   background: #f0f0f0;
   border-color: #ddd;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 .file-item.selected {
   background: #e3f2fd;
-  border-color: #007bff;
+  border-color: #667eea;
+  box-shadow: 0 1px 4px rgba(102, 126, 234, 0.2);
 }
 
 .file-icon {
@@ -414,11 +511,18 @@ function formatDate(date: string): string {
 
 .file-name {
   word-break: break-all;
+  font-weight: 500;
 }
 
 .file-actions {
   display: flex;
   gap: 4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.file-item:hover .file-actions {
+  opacity: 1;
 }
 
 .btn-icon {
@@ -452,8 +556,9 @@ function formatDate(date: string): string {
 
 .empty-state {
   text-align: center;
-  padding: 40px 20px;
+  padding: 60px 20px;
   color: #999;
+  font-size: 14px;
 }
 
 .details-panel {
@@ -462,11 +567,13 @@ function formatDate(date: string): string {
   border-radius: 4px;
   padding: 15px;
   overflow-y: auto;
+  max-height: 100%;
 }
 
 .details-panel h3 {
   margin: 0 0 15px 0;
   font-size: 16px;
+  color: #333;
 }
 
 .details-panel dl {
@@ -483,5 +590,7 @@ function formatDate(date: string): string {
 .details-panel dd {
   margin: 5px 0 0 0;
   font-size: 14px;
+  color: #333;
+  word-break: break-all;
 }
 </style>
